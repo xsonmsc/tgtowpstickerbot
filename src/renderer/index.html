@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Telegram to .wastickers</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="toolbar">
+        <div class="field-group link-field">
+          <label for="packLink">Telegram sticker pack link</label>
+          <input id="packLink" type="url" placeholder="https://t.me/addstickers/PackName" spellcheck="false" />
+        </div>
+        <label class="animated-toggle" title="Convert Telegram .tgs and .webm stickers to animated WebP">
+          <input id="includeAnimated" type="checkbox" />
+          <span>Include animated stickers</span>
+          <strong>FFmpeg required</strong>
+        </label>
+        <button id="loadPack" class="primary">Load Pack</button>
+      </section>
+
+      <section class="status-row">
+        <div>
+          <div id="statusText" class="status-text">Waiting for sticker pack link.</div>
+          <progress id="progressBar" value="0" max="100"></progress>
+        </div>
+        <div class="actions">
+          <button id="selectAll" disabled>Select all</button>
+          <button id="deselectAll" disabled>Deselect all</button>
+          <button id="buildPack" class="primary" disabled>Build .wastickers</button>
+          <button id="openOutput" disabled>Open Output Folder</button>
+        </div>
+      </section>
+
+      <section class="content">
+        <div class="preview-panel">
+          <div class="panel-heading">
+            <h1>Sticker Preview</h1>
+            <span id="selectionCount">0 selected</span>
+          </div>
+          <div id="previewGrid" class="preview-grid"></div>
+        </div>
+        <aside class="log-panel">
+          <div class="panel-heading">
+            <h2>Log</h2>
+            <button id="clearLog">Clear</button>
+          </div>
+          <div id="logList" class="log-list"></div>
+        </aside>
+      </section>
+
+      <section id="outputPanel" class="output-panel hidden">
+        <h2>Output</h2>
+        <p id="outputSummary"></p>
+        <ul id="outputFiles"></ul>
+      </section>
+    </main>
+
+    <script src="./renderer.js"></script>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "telegram-wastickers-builder",
+  "version": "0.1.0",
+  "description": "Download Telegram sticker packs and build .wastickers archives.",
+  "main": "src/main/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main/main.js && node --check src/main/services/telegram.js && node --check src/main/services/imageConverter.js && node --check src/main/services/WastickersBuilder.js && node --check src/main/services/wastickersValidator.js && node --check src/main/services/animatedConverter.js && node --check src/main/services/animatedProcessor.js && node --check src/shared/wastickersFormatConfig.js && node --check src/renderer/renderer.js"
+  },
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "dotenv": "^16.4.7",
+    "electron": "^41.7.1",
+    "sharp": "^0.33.5",
+    "yauzl": "^3.4.0"
+  }
+}

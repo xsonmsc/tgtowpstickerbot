@@ -1,0 +1,13 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('stickerBot', {
+  parsePackLink: (link) => ipcRenderer.invoke('parse-pack-link', link),
+  loadPack: (payload) => ipcRenderer.invoke('load-pack', payload),
+  buildWastickers: (payload) => ipcRenderer.invoke('build-wastickers', payload),
+  openOutputFolder: (packName) => ipcRenderer.invoke('open-output-folder', packName),
+  onJobEvent: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('job-event', listener);
+    return () => ipcRenderer.removeListener('job-event', listener);
+  }
+});
