@@ -66,3 +66,16 @@ The generated `.wastickers` file is a flat ZIP archive with:
 - root-level `.webp` sticker files
 
 Static stickers target `512x512` WebP under `100 KB`. Animated stickers target `512x512` animated WebP under `500 KB` and less than 6 seconds.
+
+## Large Packs and Cancellation
+
+Large Telegram packs can be stopped while loading. Use **Stop Loading** to abort the current Telegram download or animated conversion. Already loaded stickers remain visible and can still be selected.
+
+Animated conversion can be slow because FFmpeg may need several encode attempts to fit WhatsApp's animated sticker target. The app now starts with smaller FPS and medium quality presets, trims duration below 6 seconds, and only retries with stronger compression when the output is still above `500 KB`.
+
+Advanced tuning lives in `src/shared/wastickersFormatConfig.js`:
+
+- `animatedStickerMaxBytes`
+- `animatedMaxDurationSeconds`
+- `ffmpegEncodeTimeoutMs`
+- `lottieConvertTimeoutMs`

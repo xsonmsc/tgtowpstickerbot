@@ -9,6 +9,7 @@ const { buildWastickersArchives } = require('./services/WastickersBuilder');
 dotenv.config({ path: path.join(process.cwd(), '.env') });
 
 let mainWindow;
+let activeLoadController = null;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -60,20 +61,43 @@ ipcMain.handle('parse-pack-link', async (_event, link) => {
 });
 
 ipcMain.handle('load-pack', async (event, { link, includeAnimated }) => {
+  if (activeLoadController) {
+    activeLoadController.abort();
+  }
+
   const packName = extractStickerSetName(link);
   const paths = getAppDataPaths(packName);
   const botToken = process.env.BOT_TOKEN;
+  const controller = new AbortController();
+  activeLoadController = controller;
 
   await fs.mkdir(paths.packTempDir, { recursive: true });
   await fs.mkdir(paths.convertedDir, { recursive: true });
 
-  return loadStickerPack({
-    botToken,
-    packName,
-    paths,
-    includeAnimated: Boolean(includeAnimated),
-    onEvent: (payload) => sendJobEvent(event, payload)
-  });
+  try {
+    return await loadStickerPack({
+      botToken,
+      packName,
+      paths,
+      includeAnimated: Boolean(includeAnimated),
+      signal: controller.signal,
+      onEvent: (payload) => sendJobEvent(event, payload)
+    });
+  } finally {
+    if (activeLoadController === controller) {
+      activeLoadController = null;
+    }
+  }
+});
+
+ipcMain.handle('cancel-load', async () => {
+  if (!activeLoadController) {
+    return { ok: true, cancelled: false };
+  }
+
+  activeLoadController.abort();
+  activeLoadController = null;
+  return { ok: true, cancelled: true };
 });
 
 ipcMain.handle('build-wastickers', async (event, { packName, stickers, author }) => {

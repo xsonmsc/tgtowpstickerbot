@@ -16,7 +16,15 @@ function extractStickerSetName(link) {
   throw new Error('Invalid Telegram sticker pack link. Expected: https://t.me/addstickers/PackName');
 }
 
-async function telegramApi(botToken, method, params = {}) {
+function assertNotCancelled(signal) {
+  if (signal?.aborted) {
+    throw new Error('Load cancelled');
+  }
+}
+
+async function telegramApi(botToken, method, params = {}, signal) {
+  assertNotCancelled(signal);
+
   if (!botToken) {
     throw new Error('BOT_TOKEN is missing. Create a .env file from .env.example and add your Telegram bot token.');
   }
@@ -26,7 +34,7 @@ async function telegramApi(botToken, method, params = {}) {
     url.searchParams.set(key, value);
   }
 
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   const body = await response.json().catch(() => null);
 
   if (!response.ok || !body?.ok) {
@@ -37,9 +45,11 @@ async function telegramApi(botToken, method, params = {}) {
   return body.result;
 }
 
-async function downloadTelegramFile(botToken, filePath, destination) {
+async function downloadTelegramFile(botToken, filePath, destination, signal) {
+  assertNotCancelled(signal);
+
   const url = `https://api.telegram.org/file/bot${botToken}/${filePath}`;
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok || !response.body) {
     throw new Error(`File download failed with HTTP ${response.status}`);
   }
@@ -67,10 +77,11 @@ function makeStickerRecord(sticker, index, convertedPath, sourcePath, options = 
   };
 }
 
-async function loadStickerPack({ botToken, packName, paths, includeAnimated, onEvent }) {
+async function loadStickerPack({ botToken, packName, paths, includeAnimated, signal, onEvent }) {
+  assertNotCancelled(signal);
   onEvent({ type: 'status', message: `Loading Telegram sticker set: ${packName}` });
 
-  const stickerSet = await telegramApi(botToken, 'getStickerSet', { name: packName });
+  const stickerSet = await telegramApi(botToken, 'getStickerSet', { name: packName }, signal);
   const loaded = [];
   const skipped = [];
   let staticCount = 0;
@@ -80,6 +91,8 @@ async function loadStickerPack({ botToken, packName, paths, includeAnimated, onE
   onEvent({ type: 'progress', current: 0, total, message: `Found ${total} stickers` });
 
   for (let index = 0; index < stickerSet.stickers.length; index += 1) {
+    assertNotCancelled(signal);
+
     const sticker = stickerSet.stickers[index];
     const displayIndex = index + 1;
     const animated = isAnimatedSticker(sticker);
@@ -95,25 +108,28 @@ async function loadStickerPack({ botToken, packName, paths, includeAnimated, onE
     }
 
     try {
-      const fileInfo = await telegramApi(botToken, 'getFile', { file_id: sticker.file_id });
+      const fileInfo = await telegramApi(botToken, 'getFile', { file_id: sticker.file_id }, signal);
       const extension = path.extname(fileInfo.file_path || '') || (animated ? '.tgs' : '.webp');
       const sourcePath = path.join(paths.packTempDir, `${String(displayIndex).padStart(3, '0')}${extension}`);
       const convertedPath = path.join(paths.convertedDir, `${String(loaded.length + 1).padStart(3, '0')}.webp`);
 
       onEvent({ type: 'log', level: 'info', message: `Downloading sticker ${displayIndex}/${total}` });
-      await downloadTelegramFile(botToken, fileInfo.file_path, sourcePath);
+      await downloadTelegramFile(botToken, fileInfo.file_path, sourcePath, signal);
+      assertNotCancelled(signal);
 
       if (animated) {
         onEvent({ type: 'log', level: 'info', message: `Converting animated sticker ${displayIndex}/${total}` });
         await convertAnimatedSticker({
           inputFile: sourcePath,
           outputFile: convertedPath,
-          sourceExtension: extension
+          sourceExtension: extension,
+          signal
         });
         animatedCount += 1;
       } else {
         onEvent({ type: 'log', level: 'info', message: `Normalizing sticker ${displayIndex}/${total}` });
         await normalizeStaticSticker(sourcePath, convertedPath);
+        assertNotCancelled(signal);
         staticCount += 1;
       }
 
@@ -126,6 +142,10 @@ async function loadStickerPack({ botToken, packName, paths, includeAnimated, onE
       onEvent({ type: 'sticker-loaded', sticker: loaded[loaded.length - 1] });
       onEvent({ type: 'progress', current: displayIndex, total, message: `Processed ${displayIndex}/${total}` });
     } catch (error) {
+      if (signal?.aborted || error.name === 'AbortError' || error.message === 'Load cancelled') {
+        throw new Error('Load cancelled');
+      }
+
       const reason = error.message || String(error);
       skipped.push({ fileId: sticker.file_id, reason });
       onEvent({ type: 'log', level: 'error', message: `Sticker skipped (${displayIndex}/${total}): ${reason}` });

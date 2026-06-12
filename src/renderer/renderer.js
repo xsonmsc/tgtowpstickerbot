@@ -8,6 +8,7 @@ const elements = {
   packLink: document.getElementById('packLink'),
   includeAnimated: document.getElementById('includeAnimated'),
   loadPack: document.getElementById('loadPack'),
+  cancelLoad: document.getElementById('cancelLoad'),
   statusText: document.getElementById('statusText'),
   progressBar: document.getElementById('progressBar'),
   previewGrid: document.getElementById('previewGrid'),
@@ -52,6 +53,13 @@ function updateActions() {
   elements.deselectAll.disabled = !hasStickers;
   elements.buildPack.disabled = selectedCount < 3;
   elements.openOutput.disabled = !state.outputDir && !state.packName;
+}
+
+function setLoading(isLoading) {
+  elements.loadPack.disabled = isLoading;
+  elements.cancelLoad.disabled = !isLoading;
+  elements.packLink.disabled = isLoading;
+  elements.includeAnimated.disabled = isLoading;
 }
 
 function renderSticker(sticker) {
@@ -112,7 +120,7 @@ window.stickerBot.onJobEvent((event) => {
 elements.loadPack.addEventListener('click', async () => {
   try {
     resetLoadedPack();
-    elements.loadPack.disabled = true;
+    setLoading(true);
     elements.buildPack.disabled = true;
     updateProgress(0, 100);
     setStatus('Loading pack...');
@@ -135,10 +143,28 @@ elements.loadPack.addEventListener('click', async () => {
     addLog(`Temporary folder: ${result.tempDir}`);
     updateActions();
   } catch (error) {
-    setStatus('Load failed.');
-    addLog(error.message || String(error), 'error');
+    const message = error.message || String(error);
+    if (message === 'Load cancelled') {
+      setStatus('Loading stopped.');
+      addLog('Loading stopped by user.', 'warn');
+    } else {
+      setStatus('Load failed.');
+      addLog(message, 'error');
+    }
   } finally {
-    elements.loadPack.disabled = false;
+    setLoading(false);
+    updateActions();
+  }
+});
+
+elements.cancelLoad.addEventListener('click', async () => {
+  try {
+    elements.cancelLoad.disabled = true;
+    setStatus('Stopping load...');
+    addLog('Stop requested. Current download or conversion will be cancelled.', 'warn');
+    await window.stickerBot.cancelLoad();
+  } catch (error) {
+    addLog(error.message || String(error), 'error');
   }
 });
 

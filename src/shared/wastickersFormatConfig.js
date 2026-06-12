@@ -10,6 +10,8 @@ module.exports = {
   stickerMaxBytes: 100 * 1024,
   animatedStickerMaxBytes: 500 * 1024,
   animatedMaxDurationSeconds: 5.9,
+  ffmpegEncodeTimeoutMs: 45000,
+  lottieConvertTimeoutMs: 90000,
   trayIconSize: 96,
   trayIconMaxBytes: 50 * 1024,
   defaultAuthor: 'StickerBot',
