@@ -1,10 +1,15 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const dotenv = require('dotenv');
 
 const { extractStickerSetName, loadStickerPack } = require('./services/telegram');
 const { buildWastickersArchives } = require('./services/WastickersBuilder');
+const {
+  collectImageFilesFromDirectory,
+  extractWastickersArchive,
+  importImageFiles
+} = require('./services/localPackImporter');
 
 dotenv.config({ path: path.join(process.cwd(), '.env') });
 
@@ -111,6 +116,88 @@ ipcMain.handle('build-wastickers', async (event, { packName, stickers, author })
     outputDir: paths.outputDir,
     onEvent: (payload) => sendJobEvent(event, payload)
   });
+});
+
+ipcMain.handle('import-image-files', async (event, { packName, startIndex }) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select images to add as stickers',
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }
+    ]
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { ok: true, cancelled: true, stickers: [], skipped: [] };
+  }
+
+  const paths = getAppDataPaths(packName || 'CustomPack');
+  await fs.mkdir(paths.convertedDir, { recursive: true });
+
+  const imported = await importImageFiles({
+    filePaths: result.filePaths,
+    paths,
+    startIndex: Number(startIndex || 0),
+    onEvent: (payload) => sendJobEvent(event, payload)
+  });
+
+  return { ok: true, cancelled: false, ...imported };
+});
+
+ipcMain.handle('import-image-folder', async (event, { packName, startIndex }) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select a folder of images',
+    properties: ['openDirectory']
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { ok: true, cancelled: true, stickers: [], skipped: [] };
+  }
+
+  const filePaths = await collectImageFilesFromDirectory(result.filePaths[0]);
+  const paths = getAppDataPaths(packName || path.basename(result.filePaths[0]) || 'CustomPack');
+  await fs.mkdir(paths.convertedDir, { recursive: true });
+
+  const imported = await importImageFiles({
+    filePaths,
+    paths,
+    startIndex: Number(startIndex || 0),
+    onEvent: (payload) => sendJobEvent(event, payload)
+  });
+
+  return {
+    ok: true,
+    cancelled: false,
+    title: path.basename(result.filePaths[0]),
+    ...imported
+  };
+});
+
+ipcMain.handle('import-wastickers', async (event, { packName, startIndex }) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select a .wastickers pack to edit',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Sticker Maker packs', extensions: ['wastickers'] }
+    ]
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { ok: true, cancelled: true, stickers: [], skipped: [] };
+  }
+
+  const selectedPath = result.filePaths[0];
+  const paths = getAppDataPaths(packName || path.basename(selectedPath, '.wastickers') || 'ImportedPack');
+  await fs.mkdir(paths.convertedDir, { recursive: true });
+
+  const imported = await extractWastickersArchive({
+    archivePath: selectedPath,
+    paths,
+    startIndex: Number(startIndex || 0),
+    onEvent: (payload) => sendJobEvent(event, payload)
+  });
+
+  return { ok: true, cancelled: false, ...imported };
 });
 
 ipcMain.handle('open-output-folder', async (_event, packName) => {

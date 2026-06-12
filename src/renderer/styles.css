@@ -70,6 +70,7 @@ button.primary:not(:disabled):hover {
   overflow: hidden;
 }
 
+.pack-settings,
 .toolbar,
 .status-row,
 .output-panel {
@@ -97,12 +98,24 @@ button.primary:not(:disabled):hover {
   font-size: 13px;
 }
 
+.pack-name-field {
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.author-field {
+  flex: 0 1 220px;
+  min-width: 180px;
+}
+
 .link-field {
   flex: 1 1 360px;
   min-width: 240px;
 }
 
-#packLink {
+#packLink,
+#exportPackName,
+#packAuthor {
   width: 100%;
   height: 40px;
   border: 1px solid var(--border);

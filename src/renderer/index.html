@@ -8,6 +8,23 @@
   </head>
   <body>
     <main class="app-shell">
+      <section class="pack-settings">
+        <div class="field-group pack-name-field">
+          <label for="exportPackName">Export pack name</label>
+          <input id="exportPackName" type="text" placeholder="MyStickerPack" spellcheck="false" />
+        </div>
+        <div class="field-group author-field">
+          <label for="packAuthor">Author</label>
+          <input id="packAuthor" type="text" value="StickerBot" spellcheck="false" />
+        </div>
+        <div class="actions">
+          <button id="newPack">New Pack</button>
+          <button id="importImages">Add Images</button>
+          <button id="importFolder">Add Folder</button>
+          <button id="importWastickers">Open .wastickers</button>
+        </div>
+      </section>
+
       <section class="toolbar">
         <div class="field-group link-field">
           <label for="packLink">Telegram sticker pack link</label>
@@ -19,6 +36,7 @@
           <strong>FFmpeg required</strong>
         </label>
         <button id="loadPack" class="primary">Load Pack</button>
+        <button id="appendPack">Add From Link</button>
         <button id="cancelLoad" disabled>Stop Loading</button>
       </section>
 

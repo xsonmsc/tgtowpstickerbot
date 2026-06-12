@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main/main.js && node --check src/main/services/telegram.js && node --check src/main/services/imageConverter.js && node --check src/main/services/WastickersBuilder.js && node --check src/main/services/wastickersValidator.js && node --check src/main/services/animatedConverter.js && node --check src/main/services/animatedProcessor.js && node --check src/shared/wastickersFormatConfig.js && node --check src/renderer/renderer.js"
+    "check": "node --check src/main/main.js && node --check src/main/services/telegram.js && node --check src/main/services/imageConverter.js && node --check src/main/services/WastickersBuilder.js && node --check src/main/services/wastickersValidator.js && node --check src/main/services/localPackImporter.js && node --check src/main/services/animatedConverter.js && node --check src/main/services/animatedProcessor.js && node --check src/shared/wastickersFormatConfig.js && node --check src/renderer/renderer.js"
   },
   "dependencies": {
     "archiver": "^7.0.1",

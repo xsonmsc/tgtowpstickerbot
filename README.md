@@ -79,3 +79,16 @@ Advanced tuning lives in `src/shared/wastickersFormatConfig.js`:
 - `animatedMaxDurationSeconds`
 - `ffmpegEncodeTimeoutMs`
 - `lottieConvertTimeoutMs`
+
+## Pack Editor Workflow
+
+The app can also be used as a small pack editor:
+
+- Change **Export pack name** before building.
+- Change **Author** before building.
+- Use **New Pack** to start an empty pack.
+- Use **Load Pack** to replace the current editor contents with a Telegram sticker set.
+- Use **Add From Link** to append selected Telegram stickers into the current pack.
+- Use **Add Images** to select local `.png`, `.jpg`, `.jpeg`, or `.webp` files and convert them into stickers.
+- Use **Add Folder** to import every supported image from a folder.
+- Use **Open .wastickers** to open an existing Sticker Maker pack for editing, then export it again.

@@ -1,13 +1,20 @@
 const state = {
-  packName: '',
+  packName: 'CustomPack',
   stickers: [],
   outputDir: ''
 };
 
 const elements = {
+  exportPackName: document.getElementById('exportPackName'),
+  packAuthor: document.getElementById('packAuthor'),
+  newPack: document.getElementById('newPack'),
+  importImages: document.getElementById('importImages'),
+  importFolder: document.getElementById('importFolder'),
+  importWastickers: document.getElementById('importWastickers'),
   packLink: document.getElementById('packLink'),
   includeAnimated: document.getElementById('includeAnimated'),
   loadPack: document.getElementById('loadPack'),
+  appendPack: document.getElementById('appendPack'),
   cancelLoad: document.getElementById('cancelLoad'),
   statusText: document.getElementById('statusText'),
   progressBar: document.getElementById('progressBar'),
@@ -22,6 +29,32 @@ const elements = {
   outputPanel: document.getElementById('outputPanel'),
   outputSummary: document.getElementById('outputSummary'),
   outputFiles: document.getElementById('outputFiles')
+};
+
+const api = window.stickerBot || {
+  parsePackLink: async () => {
+    throw new Error('Electron preload API is not available.');
+  },
+  loadPack: async () => {
+    throw new Error('Electron preload API is not available.');
+  },
+  cancelLoad: async () => ({ ok: true, cancelled: false }),
+  buildWastickers: async () => {
+    throw new Error('Electron preload API is not available.');
+  },
+  importImageFiles: async () => {
+    throw new Error('Electron preload API is not available.');
+  },
+  importImageFolder: async () => {
+    throw new Error('Electron preload API is not available.');
+  },
+  importWastickers: async () => {
+    throw new Error('Electron preload API is not available.');
+  },
+  openOutputFolder: async () => {
+    throw new Error('Electron preload API is not available.');
+  },
+  onJobEvent: () => () => {}
 };
 
 function addLog(message, level = 'info') {
@@ -45,6 +78,18 @@ function selectedStickers() {
   return state.stickers.filter((sticker) => sticker.selected);
 }
 
+function safePackName() {
+  const value = elements.exportPackName.value.trim();
+  return value || 'CustomPack';
+}
+
+function setPackName(packName, { overwrite = false } = {}) {
+  if (!elements.exportPackName.value.trim() || overwrite) {
+    elements.exportPackName.value = packName || 'CustomPack';
+  }
+  state.packName = safePackName();
+}
+
 function updateActions() {
   const hasStickers = state.stickers.length > 0;
   const selectedCount = selectedStickers().length;
@@ -52,14 +97,31 @@ function updateActions() {
   elements.selectAll.disabled = !hasStickers;
   elements.deselectAll.disabled = !hasStickers;
   elements.buildPack.disabled = selectedCount < 3;
-  elements.openOutput.disabled = !state.outputDir && !state.packName;
+  elements.openOutput.disabled = !state.outputDir && !safePackName();
 }
 
 function setLoading(isLoading) {
   elements.loadPack.disabled = isLoading;
+  elements.appendPack.disabled = isLoading;
   elements.cancelLoad.disabled = !isLoading;
   elements.packLink.disabled = isLoading;
   elements.includeAnimated.disabled = isLoading;
+}
+
+function addSticker(sticker) {
+  const index = state.stickers.length + 1;
+  const normalized = {
+    ...sticker,
+    index,
+    id: `${sticker.id || sticker.fileId || 'sticker'}-${index}-${Date.now()}`
+  };
+  state.stickers.push(normalized);
+  renderSticker(normalized);
+  updateActions();
+}
+
+function addStickers(stickers) {
+  stickers.forEach(addSticker);
 }
 
 function renderSticker(sticker) {
@@ -103,7 +165,7 @@ function resetLoadedPack() {
   updateActions();
 }
 
-window.stickerBot.onJobEvent((event) => {
+api.onJobEvent((event) => {
   if (event.type === 'status') setStatus(event.message);
   if (event.type === 'log') addLog(event.message, event.level);
   if (event.type === 'progress') {
@@ -111,33 +173,28 @@ window.stickerBot.onJobEvent((event) => {
     if (event.message) setStatus(event.message);
   }
   if (event.type === 'sticker-loaded') {
-    state.stickers.push(event.sticker);
-    renderSticker(event.sticker);
-    updateActions();
+    addSticker(event.sticker);
   }
 });
 
-elements.loadPack.addEventListener('click', async () => {
+async function loadTelegramPack({ append }) {
   try {
-    resetLoadedPack();
+    if (!append) resetLoadedPack();
     setLoading(true);
     elements.buildPack.disabled = true;
     updateProgress(0, 100);
-    setStatus('Loading pack...');
-    addLog('Starting Telegram pack load');
+    setStatus(append ? 'Adding Telegram pack...' : 'Loading pack...');
+    addLog(append ? 'Adding stickers from Telegram pack' : 'Starting Telegram pack load');
 
-    const result = await window.stickerBot.loadPack({
+    const result = await api.loadPack({
       link: elements.packLink.value,
       includeAnimated: elements.includeAnimated.checked
     });
 
-    state.packName = result.packName;
-    state.stickers = result.stickers;
-    elements.previewGrid.replaceChildren();
-    state.stickers.forEach(renderSticker);
+    setPackName(result.packName, { overwrite: !append });
     const counts = result.counts || { static: state.stickers.length, animated: 0, skipped: result.skipped?.length || 0 };
     setStatus(
-      `Loaded ${counts.static} static and ${counts.animated} animated stickers from ${result.title || result.packName}. ` +
+      `${append ? 'Added' : 'Loaded'} ${counts.static} static and ${counts.animated} animated stickers from ${result.title || result.packName}. ` +
         `Skipped ${counts.skipped}.`
     );
     addLog(`Temporary folder: ${result.tempDir}`);
@@ -155,6 +212,14 @@ elements.loadPack.addEventListener('click', async () => {
     setLoading(false);
     updateActions();
   }
+}
+
+elements.loadPack.addEventListener('click', async () => {
+  await loadTelegramPack({ append: false });
+});
+
+elements.appendPack.addEventListener('click', async () => {
+  await loadTelegramPack({ append: true });
 });
 
 elements.cancelLoad.addEventListener('click', async () => {
@@ -162,7 +227,7 @@ elements.cancelLoad.addEventListener('click', async () => {
     elements.cancelLoad.disabled = true;
     setStatus('Stopping load...');
     addLog('Stop requested. Current download or conversion will be cancelled.', 'warn');
-    await window.stickerBot.cancelLoad();
+    await api.cancelLoad();
   } catch (error) {
     addLog(error.message || String(error), 'error');
   }
@@ -210,9 +275,9 @@ elements.buildPack.addEventListener('click', async () => {
       addLog(`Last ${remainder} sticker(s) will be skipped because WhatsApp requires at least 3 stickers per pack.`, 'warn');
     }
 
-    const result = await window.stickerBot.buildWastickers({
-      packName: state.packName,
-      author: 'StickerBot',
+    const result = await api.buildWastickers({
+      packName: safePackName(),
+      author: elements.packAuthor.value.trim() || 'StickerBot',
       stickers: state.stickers
     });
 
@@ -237,12 +302,61 @@ elements.buildPack.addEventListener('click', async () => {
 
 elements.openOutput.addEventListener('click', async () => {
   try {
-    await window.stickerBot.openOutputFolder(state.packName);
+    await api.openOutputFolder(safePackName());
     addLog('Opened output folder');
   } catch (error) {
     addLog(error.message || String(error), 'error');
   }
 });
+
+elements.newPack.addEventListener('click', () => {
+  resetLoadedPack();
+  elements.exportPackName.value = 'CustomPack';
+  elements.packAuthor.value = 'StickerBot';
+  state.packName = 'CustomPack';
+  setStatus('New empty pack ready.');
+  addLog('Started a new empty pack');
+});
+
+async function importLocal(kind) {
+  try {
+    setStatus('Importing local stickers...');
+    const payload = {
+      packName: safePackName(),
+      startIndex: state.stickers.length
+    };
+    const result =
+      kind === 'files'
+        ? await api.importImageFiles(payload)
+        : kind === 'folder'
+          ? await api.importImageFolder(payload)
+          : await api.importWastickers(payload);
+
+    if (result.cancelled) {
+      setStatus('Import cancelled.');
+      return;
+    }
+
+    if (kind === 'wastickers') {
+      resetLoadedPack();
+      setPackName(result.title || safePackName(), { overwrite: true });
+      if (result.author) elements.packAuthor.value = result.author;
+    } else if (kind === 'folder' && !elements.exportPackName.value.trim()) {
+      setPackName(result.title || safePackName());
+    }
+
+    addStickers(result.stickers || []);
+    setStatus(`Imported ${(result.stickers || []).length} stickers. Skipped ${(result.skipped || []).length}.`);
+    addLog(`Imported ${(result.stickers || []).length} stickers`);
+  } catch (error) {
+    setStatus('Import failed.');
+    addLog(error.message || String(error), 'error');
+  }
+}
+
+elements.importImages.addEventListener('click', async () => importLocal('files'));
+elements.importFolder.addEventListener('click', async () => importLocal('folder'));
+elements.importWastickers.addEventListener('click', async () => importLocal('wastickers'));
 
 elements.clearLog.addEventListener('click', () => {
   elements.logList.replaceChildren();
@@ -250,13 +364,19 @@ elements.clearLog.addEventListener('click', () => {
 
 elements.packLink.addEventListener('change', async () => {
   try {
-    const result = await window.stickerBot.parsePackLink(elements.packLink.value);
-    state.packName = result.packName;
+    const result = await api.parsePackLink(elements.packLink.value);
+    setPackName(result.packName);
     updateActions();
   } catch {
-    state.packName = '';
+    state.packName = safePackName();
     updateActions();
   }
 });
 
+elements.exportPackName.addEventListener('input', () => {
+  state.packName = safePackName();
+  updateActions();
+});
+
+elements.exportPackName.value = state.packName;
 updateActions();
